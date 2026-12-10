@@ -4807,6 +4807,7 @@ task.spawn(function()
 				["Shipments"] = true,
 				["Lobby"] = true,
                 ["Halloween"] = true,
+                ["Christmas"] = true,
 				["SoundRegions"] = true
 			}
 
