@@ -332,7 +332,7 @@ end)
 local Rayfield=loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 
 local Window=Rayfield:CreateWindow({
-	Name="Pumpkin Hub V0.3",
+	Name="Pumpkin Hub V0.2",
 	LoadingTitle="Pumpkin Hub",
 	LoadingSubtitle="Slap Royale",
 	ConfigurationSaving={Enabled=false}
@@ -591,6 +591,8 @@ CreateSavedToggle(CombatTab, {
 
 
 
+
+
 --==================================================
 -- AUTO WIN
 --==================================================
@@ -665,19 +667,16 @@ end
 
 local function IsRagdolled(plr)
     local char = plr and plr.Character
-
     if not char then
         return true
     end
 
     local hum = char:FindFirstChildOfClass("Humanoid")
-
     if not hum or hum.Health <= 0 then
         return true
     end
 
     local ragdollValue = char:FindFirstChild("Ragdolled", true)
-
     if ragdollValue and ragdollValue:IsA("BoolValue") then
         return ragdollValue.Value
     end
@@ -738,8 +737,7 @@ task.spawn(function()
             end
 
             if autoWinMode == "One at a time" then
-
-                -- Keep the same target until they die or leave.
+                -- Keep the same living target, even while ragdolled.
                 if not currentTarget or not GetRoot(currentTarget) then
                     currentTarget = GetClosestPlayer(false)
                 end
@@ -747,23 +745,16 @@ task.spawn(function()
                 local targetRoot = GetRoot(currentTarget)
 
                 if targetRoot then
-                    -- Wait until the target is no longer ragdolled.
-                    if not IsRagdolled(currentTarget) then
-                        myRoot.CFrame =
-                            targetRoot.CFrame * CFrame.new(3, 0, 0)
-                    end
+                    myRoot.CFrame = targetRoot.CFrame * CFrame.new(3, 0, 0)
                 end
-
             else
-
                 -- Slap All: skip ragdolled players.
                 currentTarget = GetClosestPlayer(true)
 
                 local targetRoot = GetRoot(currentTarget)
 
                 if targetRoot and not IsRagdolled(currentTarget) then
-                    myRoot.CFrame =
-                        targetRoot.CFrame * CFrame.new(3, 0, 0)
+                    myRoot.CFrame = targetRoot.CFrame * CFrame.new(3, 0, 0)
 
                     hitCount += 1
 
@@ -781,8 +772,6 @@ task.spawn(function()
         end
     end
 end)
-
-
 
 local Players = game:GetService("Players")
 
@@ -4818,7 +4807,6 @@ task.spawn(function()
 				["Shipments"] = true,
 				["Lobby"] = true,
                 ["Halloween"] = true,
-                ["Christmas"] = true,
 				["SoundRegions"] = true
 			}
 
