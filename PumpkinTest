@@ -2802,19 +2802,413 @@ OtherTab:CreateButton({
 	end
 })
 
-OtherTab:CreateButton({
-	Name="Lobby Hider",
-	Callback=function()
-		local hrp=Char:FindFirstChild("HumanoidRootPart")
-		local lobby=workspace:FindFirstChild("Lobby")
-		local ceiling=lobby and lobby:FindFirstChild("Ceiling")
-		if hrp and ceiling then
-			local base=ceiling.Position
-			local top=Ground(base+Vector3.new(0,50,0))
-			hrp.CFrame=CFrame.new(top,hrp.Position+hrp.CFrame.LookVector)
+
+--==================================================
+-- LOBBY HIDER + MULTI-DEVICE FREECAM
+--==================================================
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local enabled = false
+local active = false
+
+local savedCameraSubject
+local savedCameraType
+local savedCameraCFrame
+local savedCameraMode
+
+local renderConnection
+local inputBeganConnection
+local inputEndedConnection
+local inputChangedConnection
+local characterConnection
+local lobbyConnection
+
+local hidePart
+local character
+local root
+local humanoid
+
+local keys = {}
+local touchMove = Vector3.zero
+local gamepadMove = Vector3.zero
+local gamepadLook = Vector2.zero
+
+local cameraPosition
+local yaw = 0
+local pitch = 0
+
+local flySpeed = 1.5
+local mouseSensitivity = 0.003
+local bodyHeight = 2
+
+local touchGui
+
+--==================================================
+-- TOUCH CONTROLS
+--==================================================
+
+local function createTouchGui()
+	if not UIS.TouchEnabled then return end
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "LobbyFreecamControls"
+	gui.ResetOnSpawn = false
+	gui.Parent = player:WaitForChild("PlayerGui")
+
+	local function makeButton(name, text, pos)
+		local button = Instance.new("TextButton")
+		button.Name = name
+		button.Text = text
+		button.Size = UDim2.fromOffset(55, 55)
+		button.Position = pos
+		button.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+		button.BackgroundTransparency = 0.2
+		button.TextColor3 = Color3.new(1, 1, 1)
+		button.TextScaled = true
+		button.Parent = gui
+		return button
+	end
+
+	local up = makeButton("Up", "▲",
+		UDim2.new(1, -130, 1, -190))
+
+	local down = makeButton("Down", "▼",
+		UDim2.new(1, -130, 1, -125))
+
+	local forward = makeButton("Forward", "W",
+		UDim2.new(0, 100, 1, -190))
+
+	local backward = makeButton("Backward", "S",
+		UDim2.new(0, 100, 1, -65))
+
+	local left = makeButton("Left", "A",
+		UDim2.new(0, 35, 1, -125))
+
+	local right = makeButton("Right", "D",
+		UDim2.new(0, 165, 1, -125))
+
+	local function bind(button, direction)
+		button.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.Touch then
+				touchMove += direction
+			end
+		end)
+
+		button.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.Touch then
+				touchMove -= direction
+			end
+		end)
+	end
+
+	bind(up, Vector3.new(0, 1, 0))
+	bind(down, Vector3.new(0, -1, 0))
+	bind(forward, Vector3.new(0, 0, -1))
+	bind(backward, Vector3.new(0, 0, 1))
+	bind(left, Vector3.new(-1, 0, 0))
+	bind(right, Vector3.new(1, 0, 0))
+
+	touchGui = gui
+end
+
+--==================================================
+-- CLEANUP
+--==================================================
+
+local function stopFreecam()
+	active = false
+
+	if renderConnection then
+		renderConnection:Disconnect()
+		renderConnection = nil
+	end
+
+	if inputBeganConnection then
+		inputBeganConnection:Disconnect()
+		inputBeganConnection = nil
+	end
+
+	if inputEndedConnection then
+		inputEndedConnection:Disconnect()
+		inputEndedConnection = nil
+	end
+
+	if inputChangedConnection then
+		inputChangedConnection:Disconnect()
+		inputChangedConnection = nil
+	end
+
+	if hidePart then
+		hidePart:Destroy()
+		hidePart = nil
+	end
+
+	if touchGui then
+		touchGui:Destroy()
+		touchGui = nil
+	end
+
+	touchMove = Vector3.zero
+	gamepadMove = Vector3.zero
+	gamepadLook = Vector2.zero
+	table.clear(keys)
+
+	if root then
+		root.Anchored = false
+	end
+
+	camera.CameraType = savedCameraType or Enum.CameraType.Custom
+	camera.CameraSubject = humanoid
+	camera.CFrame = savedCameraCFrame or camera.CFrame
+
+end
+
+--==================================================
+-- START FREECAM
+--==================================================
+
+local function startFreecam()
+	if active then return end
+
+	-- Only run when Lobby exists
+	local lobby = workspace:FindFirstChild("Lobby")
+	if not lobby then return end
+
+	local ceiling = lobby:FindFirstChild("Ceiling", true)
+	if not ceiling or not ceiling:IsA("BasePart") then return end
+
+	character = player.Character
+	if not character then return end
+
+	root = character:FindFirstChild("HumanoidRootPart")
+	humanoid = character:FindFirstChildOfClass("Humanoid")
+
+	if not root or not humanoid then return end
+
+	active = true
+
+	savedCameraSubject = camera.CameraSubject
+	savedCameraType = camera.CameraType
+	savedCameraCFrame = camera.CFrame
+
+	-- TELEPORT 2 STUDS ABOVE CEILING
+	local destination = ceiling.Position
+		+ Vector3.new(0, ceiling.Size.Y / 2 + 2, 0)
+
+	root.Anchored = false
+	root.CFrame = CFrame.new(destination)
+
+	-- Anchor player
+	root.Anchored = true
+
+	-- Hide box
+	hidePart = Instance.new("Part")
+	hidePart.Name = "LobbyHide"
+	hidePart.Size = character:GetExtentsSize() + Vector3.new(2, 2, 2)
+	hidePart.Position = root.Position
+	hidePart.Anchored = true
+	hidePart.CanCollide = false
+	hidePart.Transparency = 1
+	hidePart.Parent = workspace
+
+	-- Camera setup
+	camera.CameraType = Enum.CameraType.Scriptable
+	cameraPosition = camera.CFrame.Position
+
+	local _, initialYaw, _ = camera.CFrame:ToOrientation()
+	yaw = initialYaw
+	pitch = 0
+
+	createTouchGui()
+
+	-- INPUT BEGAN
+	inputBeganConnection = UIS.InputBegan:Connect(function(input, processed)
+		if processed then return end
+
+		if input.UserInputType == Enum.UserInputType.Keyboard then
+			keys[input.KeyCode] = true
 		end
+	end)
+
+	-- INPUT ENDED
+	inputEndedConnection = UIS.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Keyboard then
+			keys[input.KeyCode] = false
+		end
+	end)
+
+	-- INPUT CHANGED
+	inputChangedConnection = UIS.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement
+			and UIS.MouseBehavior == Enum.MouseBehavior.LockCenter then
+
+			yaw -= input.Delta.X * mouseSensitivity
+			pitch = math.clamp(
+				pitch - input.Delta.Y * mouseSensitivity,
+				-1.5,
+				1.5
+			)
+
+		elseif input.UserInputType == Enum.UserInputType.Gamepad1 then
+			if input.KeyCode == Enum.KeyCode.Thumbstick1 then
+				gamepadMove = Vector3.new(
+					input.Position.X,
+					0,
+					-input.Position.Y
+				)
+			elseif input.KeyCode == Enum.KeyCode.Thumbstick2 then
+				gamepadLook = Vector2.new(
+					input.Position.X,
+					input.Position.Y
+				)
+			end
+
+		elseif input.UserInputType == Enum.UserInputType.Touch then
+			-- Touch camera rotation is handled below
+		end
+	end)
+
+	-- TOUCH LOOK
+	local lastTouch
+
+	UIS.TouchStarted:Connect(function(input, processed)
+		if not processed then
+			lastTouch = input.Position
+		end
+	end)
+
+	UIS.TouchMoved:Connect(function(input, processed)
+		if not active or not lastTouch then return end
+
+		local delta = input.Position - lastTouch
+
+		-- Right half of screen rotates camera
+		if input.Position.X > camera.ViewportSize.X * 0.45 then
+			yaw -= delta.X * 0.004
+			pitch = math.clamp(
+				pitch - delta.Y * 0.004,
+				-1.5,
+				1.5
+			)
+		end
+
+		lastTouch = input.Position
+	end)
+
+	-- FREECAM LOOP
+	renderConnection = RS.RenderStepped:Connect(function(dt)
+		if not active then return end
+
+		if not root or not root.Parent then
+			stopFreecam()
+			return
+		end
+
+		-- PC movement
+		local movement = Vector3.zero
+
+		if keys[Enum.KeyCode.W] then movement += Vector3.new(0,0,-1) end
+		if keys[Enum.KeyCode.S] then movement += Vector3.new(0,0,1) end
+		if keys[Enum.KeyCode.A] then movement += Vector3.new(-1,0,0) end
+		if keys[Enum.KeyCode.D] then movement += Vector3.new(1,0,0) end
+		if keys[Enum.KeyCode.Space] then movement += Vector3.new(0,1,0) end
+		if keys[Enum.KeyCode.LeftShift] then movement += Vector3.new(0,-1,0) end
+
+		-- Controller movement
+		movement += gamepadMove
+
+		-- Mobile movement
+		movement += touchMove
+
+		-- Controller camera
+		yaw -= gamepadLook.X * dt * 2.5
+		pitch = math.clamp(
+			pitch + gamepadLook.Y * dt * 2.5,
+			-1.5,
+			1.5
+		)
+
+		-- Rotation
+		local rotation =
+			CFrame.Angles(0, yaw, 0)
+			* CFrame.Angles(pitch, 0, 0)
+
+		if movement.Magnitude > 0 then
+			local direction = rotation:VectorToWorldSpace(movement.Unit)
+			cameraPosition += direction * flySpeed * 60 * dt
+		end
+
+		camera.CFrame = CFrame.new(cameraPosition) * rotation
+	end)
+end
+
+--==================================================
+-- TOGGLE
+--==================================================
+
+local function setEnabled(value, button)
+	enabled = value
+
+	if button then
+		button.Text = enabled and "Unhide Lobby" or "Lobby Hider"
+		button.BackgroundColor3 = enabled
+			and Color3.fromRGB(0, 200, 0)
+			or Color3.fromRGB(80, 80, 80)
+	end
+
+	if enabled then
+		if workspace:FindFirstChild("Lobby") then
+			startFreecam()
+		end
+	else
+		stopFreecam()
+	end
+end
+
+--==================================================
+-- AUTOMATIC MATCH REACTIVATION
+--==================================================
+
+characterConnection = player.CharacterAdded:Connect(function(newCharacter)
+	character = newCharacter
+	task.wait(1)
+
+	if enabled and workspace:FindFirstChild("Lobby") then
+		startFreecam()
+	end
+end)
+
+-- Watch for Lobby appearing/disappearing
+lobbyConnection = workspace.ChildAdded:Connect(function(child)
+	if child.Name == "Lobby" and enabled then
+		task.wait(0.5)
+		startFreecam()
+	end
+end)
+
+workspace.ChildRemoved:Connect(function(child)
+	if child.Name == "Lobby" and active then
+		stopFreecam()
+	end
+end)
+
+--==================================================
+-- BUTTON
+--==================================================
+
+OtherTab:CreateButton({
+	Name = "Lobby Hider",
+	Callback = function()
+		setEnabled(not enabled)
 	end
 })
+
 
 CreateSavedToggle(SafetyTab, {
 	Name = "Anti Acid",
