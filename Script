@@ -1495,7 +1495,7 @@ CreateSavedToggle(CombatTab, {
 })
 
 CreateSavedToggle(ItemsTab, {
-	Name="Use Items",
+	Name="Auto Use Permanent Items",
 	CurrentValue=false,
 	Callback=function(v)
 		AutoUseEnabled=v
