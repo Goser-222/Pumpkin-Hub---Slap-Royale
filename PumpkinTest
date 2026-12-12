@@ -605,7 +605,7 @@ local autoWinMode = "One at a time"
 
 local AUTO_WIN_INTERVAL = 3
 local TARGETS_BEFORE_PAUSE = 5
-local PAUSE_DURATION = 10
+local PAUSE_DURATION = 9
 local UNRAGDOLL_TP_DELAY = 2
 
 local hitCount = 0
