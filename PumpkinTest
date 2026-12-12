@@ -605,12 +605,11 @@ local autoWinMode = "One at a time"
 
 local AUTO_WIN_INTERVAL = 3
 local TARGETS_BEFORE_PAUSE = 5
-local PAUSE_DURATION = 7
-local UNRAGDOLL_TP_DELAY = 3
+local PAUSE_DURATION = 10
+local UNRAGDOLL_TP_DELAY = 5
 
 local hitCount = 0
 local pauseUntil = 0
-
 local unragdollTime = nil
 
 CreateSavedToggle(CombatTab, {
@@ -647,7 +646,10 @@ CombatTab:CreateDropdown({
     end
 })
 
--- Returns the character's root only if the player is alive.
+--==================================================
+-- GET ROOT
+--==================================================
+
 local function GetRoot(plr)
     if not plr then
         return nil
@@ -668,6 +670,10 @@ local function GetRoot(plr)
 
     return root
 end
+
+--==================================================
+-- RAGDOLL CHECK
+--==================================================
 
 local function IsRagdolled(plr)
     local char = plr and plr.Character
@@ -690,6 +696,10 @@ local function IsRagdolled(plr)
 
     return hum.PlatformStand
 end
+
+--==================================================
+-- CLOSEST PLAYER
+--==================================================
 
 local function GetClosestPlayer(skipRagdolled)
     local myChar = LocalPlayer.Character
@@ -722,6 +732,10 @@ local function GetClosestPlayer(skipRagdolled)
     return closestPlayer
 end
 
+--==================================================
+-- AUTO WIN LOOP
+--==================================================
+
 task.spawn(function()
     while true do
         task.wait(AUTO_WIN_INTERVAL)
@@ -743,9 +757,13 @@ task.spawn(function()
                 return
             end
 
+            --==================================================
+            -- ONE AT A TIME
+            --==================================================
+
             if autoWinMode == "One at a time" then
 
-                -- Keep the same target until they die or leave.
+                -- Find a target if the current one is invalid.
                 if not currentTarget or not GetRoot(currentTarget) then
                     currentTarget = GetClosestPlayer(false)
                     unragdollTime = nil
@@ -755,18 +773,22 @@ task.spawn(function()
 
                 if targetRoot then
 
+                    -- Never teleport while target is ragdolled.
                     if IsRagdolled(currentTarget) then
-                        -- Reset timer while ragdolled.
                         unragdollTime = nil
+                        return
+                    end
 
-                    else
-                        -- Start the 5-second timer after recovery.
-                        if not unragdollTime then
-                            unragdollTime = os.clock()
-                        end
+                    -- Start recovery timer.
+                    if not unragdollTime then
+                        unragdollTime = os.clock()
+                    end
 
-                        -- Teleport only after 5 seconds.
-                        if os.clock() - unragdollTime >= UNRAGDOLL_TP_DELAY then
+                    -- Wait 5 seconds after unragdolling.
+                    if os.clock() - unragdollTime >= UNRAGDOLL_TP_DELAY then
+
+                        -- Check again before teleporting.
+                        if not IsRagdolled(currentTarget) then
                             myRoot.CFrame =
                                 targetRoot.CFrame * CFrame.new(3, 0, 0)
 
@@ -775,9 +797,11 @@ task.spawn(function()
                     end
                 end
 
-            else
+            --==================================================
+            -- SLAP ALL
+            --==================================================
 
-                -- Slap All: skip ragdolled players.
+            else
                 currentTarget = GetClosestPlayer(true)
 
                 local targetRoot = GetRoot(currentTarget)
