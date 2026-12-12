@@ -605,10 +605,13 @@ local autoWinMode = "One at a time"
 
 local AUTO_WIN_INTERVAL = 3
 local TARGETS_BEFORE_PAUSE = 5
-local PAUSE_DURATION = 10
+local PAUSE_DURATION = 7
+local UNRAGDOLL_TP_DELAY = 5
 
 local hitCount = 0
 local pauseUntil = 0
+
+local unragdollTime = nil
 
 CreateSavedToggle(CombatTab, {
     Name = "Auto Win",
@@ -620,6 +623,7 @@ CreateSavedToggle(CombatTab, {
             currentTarget = nil
             hitCount = 0
             pauseUntil = 0
+            unragdollTime = nil
         end
     end
 })
@@ -639,6 +643,7 @@ CombatTab:CreateDropdown({
         currentTarget = nil
         hitCount = 0
         pauseUntil = 0
+        unragdollTime = nil
     end
 })
 
@@ -649,6 +654,7 @@ local function GetRoot(plr)
     end
 
     local char = plr.Character
+
     if not char then
         return nil
     end
@@ -742,15 +748,30 @@ task.spawn(function()
                 -- Keep the same target until they die or leave.
                 if not currentTarget or not GetRoot(currentTarget) then
                     currentTarget = GetClosestPlayer(false)
+                    unragdollTime = nil
                 end
 
                 local targetRoot = GetRoot(currentTarget)
 
                 if targetRoot then
-                    -- Wait until the target is no longer ragdolled.
-                    if not IsRagdolled(currentTarget) then
-                        myRoot.CFrame =
-                            targetRoot.CFrame * CFrame.new(3, 0, 0)
+
+                    if IsRagdolled(currentTarget) then
+                        -- Reset timer while ragdolled.
+                        unragdollTime = nil
+
+                    else
+                        -- Start the 5-second timer after recovery.
+                        if not unragdollTime then
+                            unragdollTime = os.clock()
+                        end
+
+                        -- Teleport only after 5 seconds.
+                        if os.clock() - unragdollTime >= UNRAGDOLL_TP_DELAY then
+                            myRoot.CFrame =
+                                targetRoot.CFrame * CFrame.new(3, 0, 0)
+
+                            unragdollTime = nil
+                        end
                     end
                 end
 
