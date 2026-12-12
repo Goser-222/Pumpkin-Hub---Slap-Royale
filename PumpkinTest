@@ -1506,7 +1506,7 @@ CreateSavedToggle(CombatTab, {
 })
 
 CreateSavedToggle(ItemsTab, {
-	Name="Use Items",
+	Name="Use Permanent Items",
 	CurrentValue=false,
 	Callback=function(v)
 		AutoUseEnabled=v
@@ -2802,252 +2802,19 @@ OtherTab:CreateButton({
 	end
 })
 
-
-
-local UIS = game:GetService("UserInputService")
-local RS = game:GetService("RunService")
-local Players = game:GetService("Players")
-
-local player = Players.LocalPlayer
-local enabled = false
-local active = false
-
-local cam = workspace.CurrentCamera
-
-local connections = {}
-local gui
-local root
-local humanoid
-
-local pos
-local yaw = 0
-local pitch = 0
-
-local keys = {}
-local move = Vector3.zero
-local flySpeed = 1.5
-
-local function disconnectAll()
-	for _, c in pairs(connections) do
-		c:Disconnect()
-	end
-	table.clear(connections)
-end
-
-local function stop()
-	active = false
-	disconnectAll()
-
-	if gui then
-		gui:Destroy()
-		gui = nil
-	end
-
-	if root and root.Parent then
-		root.Anchored = false
-	end
-
-	if humanoid then
-		cam.CameraSubject = humanoid
-	end
-
-	cam.CameraType = Enum.CameraType.Custom
-	UIS.MouseBehavior = Enum.MouseBehavior.Default
-
-	table.clear(keys)
-	move = Vector3.zero
-end
-
-local function start()
-	if active or not enabled then return end
-
-	local lobby = workspace:FindFirstChild("Lobby")
-	if not lobby then return end
-
-	local ceiling = lobby:FindFirstChild("Ceiling", true)
-	if not ceiling or not ceiling:IsA("BasePart") then return end
-
-	local character = player.Character
-	if not character then return end
-
-	root = character:FindFirstChild("HumanoidRootPart")
-	humanoid = character:FindFirstChildOfClass("Humanoid")
-
-	if not root or not humanoid then return end
-
-	active = true
-
-	-- Teleport 2 studs above ceiling
-	root.CFrame = CFrame.new(
-		ceiling.Position + Vector3.new(0, ceiling.Size.Y/2 + 2, 0)
-	)
-
-	root.Anchored = true
-
-	-- Camera
-	cam.CameraType = Enum.CameraType.Scriptable
-	pos = cam.CFrame.Position
-
-	local _, y, _ = cam.CFrame:ToOrientation()
-	yaw = y
-	pitch = 0
-
-	-- Mobile controls
-	if UIS.TouchEnabled then
-		gui = Instance.new("ScreenGui")
-		gui.Name = "SimpleFreecam"
-		gui.ResetOnSpawn = false
-		gui.Parent = player.PlayerGui
-
-		local function button(name, text, x, y, direction)
-			local b = Instance.new("TextButton")
-			b.Name = name
-			b.Text = text
-			b.Size = UDim2.fromOffset(55, 55)
-			b.Position = UDim2.new(x, 0, y, 0)
-			b.BackgroundColor3 = Color3.fromRGB(40,40,40)
-			b.BackgroundTransparency = 0.2
-			b.TextColor3 = Color3.new(1,1,1)
-			b.TextScaled = true
-			b.Parent = gui
-
-			b.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.Touch then
-					move += direction
-				end
-			end)
-
-			b.InputEnded:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.Touch then
-					move -= direction
-				end
-			end)
+OtherTab:CreateButton({
+	Name="Lobby Hider",
+	Callback=function()
+		local hrp=Char:FindFirstChild("HumanoidRootPart")
+		local lobby=workspace:FindFirstChild("Lobby")
+		local ceiling=lobby and lobby:FindFirstChild("Ceiling")
+		if hrp and ceiling then
+			local base=ceiling.Position
+			local top=Ground(base+Vector3.new(0,50,0))
+			hrp.CFrame=CFrame.new(top,hrp.Position+hrp.CFrame.LookVector)
 		end
-
-		button("Forward","W",0.08,0.70,Vector3.new(0,0,-1))
-		button("Back","S",0.08,0.85,Vector3.new(0,0,1))
-		button("Left","A",0.02,0.85,Vector3.new(-1,0,0))
-		button("Right","D",0.14,0.85,Vector3.new(1,0,0))
-		button("Up","▲",0.85,0.70,Vector3.new(0,1,0))
-		button("Down","▼",0.85,0.85,Vector3.new(0,-1,0))
-	end
-
-	-- Keyboard
-	table.insert(connections, UIS.InputBegan:Connect(function(input, processed)
-		if processed then return end
-		keys[input.KeyCode] = true
-	end))
-
-	table.insert(connections, UIS.InputEnded:Connect(function(input)
-		keys[input.KeyCode] = false
-	end))
-
-	-- Mouse look
-	table.insert(connections, UIS.InputChanged:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseMovement then
-			if UIS.MouseBehavior == Enum.MouseBehavior.LockCenter then
-				yaw -= input.Delta.X * 0.003
-				pitch = math.clamp(
-					pitch - input.Delta.Y * 0.003,
-					-1.5, 1.5
-				)
-			end
-		end
-	end))
-
-	-- Mouse lock for PC
-	if UIS.MouseEnabled then
-		UIS.MouseBehavior = Enum.MouseBehavior.LockCenter
-	end
-
-	-- Touch camera rotation
-	local lastTouch
-
-	table.insert(connections, UIS.TouchStarted:Connect(function(input)
-		lastTouch = input.Position
-	end))
-
-	table.insert(connections, UIS.TouchMoved:Connect(function(input)
-		if not active or not lastTouch then return end
-
-		local delta = input.Position - lastTouch
-
-		if input.Position.X > cam.ViewportSize.X * 0.4 then
-			yaw -= delta.X * 0.004
-			pitch = math.clamp(pitch - delta.Y * 0.004, -1.5, 1.5)
-		end
-
-		lastTouch = input.Position
-	end))
-
-	-- Freecam loop
-	table.insert(connections, RS.RenderStepped:Connect(function(dt)
-		if not active then return end
-
-		local direction = move
-
-		if keys[Enum.KeyCode.W] then direction += Vector3.new(0,0,-1) end
-		if keys[Enum.KeyCode.S] then direction += Vector3.new(0,0,1) end
-		if keys[Enum.KeyCode.A] then direction += Vector3.new(-1,0,0) end
-		if keys[Enum.KeyCode.D] then direction += Vector3.new(1,0,0) end
-		if keys[Enum.KeyCode.Space] then direction += Vector3.new(0,1,0) end
-		if keys[Enum.KeyCode.LeftShift] then direction += Vector3.new(0,-1,0) end
-
-		local rotation =
-			CFrame.Angles(0,yaw,0) *
-			CFrame.Angles(pitch,0,0)
-
-		if direction.Magnitude > 0 then
-			pos += rotation:VectorToWorldSpace(direction.Unit)
-				* flySpeed * 60 * dt
-		end
-
-		cam.CFrame = CFrame.new(pos) * rotation
-	end))
-end
-
-local function toggle(button)
-	enabled = not enabled
-
-	if enabled then
-		button.Text = "Unhide Lobby"
-		button.BackgroundColor3 = Color3.fromRGB(0,200,0)
-		start()
-	else
-		button.Text = "Lobby Hider"
-		button.BackgroundColor3 = Color3.fromRGB(80,80,80)
-		stop()
-	end
-end
-
-player.CharacterAdded:Connect(function()
-	task.wait(1)
-	if enabled then
-		start()
-	end
-end)
-
-workspace.ChildAdded:Connect(function(child)
-	if child.Name == "Lobby" and enabled then
-		task.wait(0.5)
-		start()
-	end
-end)
-
-workspace.ChildRemoved:Connect(function(child)
-	if child.Name == "Lobby" and active then
-		stop()
-	end
-end)
-
-OtherTab:CreateToggle({
-	Name = "Lobby Hider",
-	Callback = function()
-		toggle(button)
 	end
 })
-
-
 
 CreateSavedToggle(SafetyTab, {
 	Name = "Anti Acid",
