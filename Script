@@ -332,7 +332,7 @@ end)
 local Rayfield=loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 
 local Window=Rayfield:CreateWindow({
-	Name="Pumpkin Hub V0.2",
+	Name="Pumpkin Hub V0.3",
 	LoadingTitle="Pumpkin Hub",
 	LoadingSubtitle="Slap Royale",
 	ConfigurationSaving={Enabled=false}
@@ -591,8 +591,6 @@ CreateSavedToggle(CombatTab, {
 
 
 
-
-
 --==================================================
 -- AUTO WIN
 --==================================================
@@ -607,10 +605,12 @@ local autoWinMode = "One at a time"
 
 local AUTO_WIN_INTERVAL = 3
 local TARGETS_BEFORE_PAUSE = 5
-local PAUSE_DURATION = 10
+local PAUSE_DURATION = 9
+local UNRAGDOLL_TP_DELAY = 2
 
 local hitCount = 0
 local pauseUntil = 0
+local unragdollTime = nil
 
 CreateSavedToggle(CombatTab, {
     Name = "Auto Win",
@@ -622,6 +622,7 @@ CreateSavedToggle(CombatTab, {
             currentTarget = nil
             hitCount = 0
             pauseUntil = 0
+            unragdollTime = nil
         end
     end
 })
@@ -641,16 +642,21 @@ CombatTab:CreateDropdown({
         currentTarget = nil
         hitCount = 0
         pauseUntil = 0
+        unragdollTime = nil
     end
 })
 
--- Returns the character's root only if the player is alive.
+--==================================================
+-- GET ROOT
+--==================================================
+
 local function GetRoot(plr)
     if not plr then
         return nil
     end
 
     local char = plr.Character
+
     if not char then
         return nil
     end
@@ -665,24 +671,35 @@ local function GetRoot(plr)
     return root
 end
 
+--==================================================
+-- RAGDOLL CHECK
+--==================================================
+
 local function IsRagdolled(plr)
     local char = plr and plr.Character
+
     if not char then
         return true
     end
 
     local hum = char:FindFirstChildOfClass("Humanoid")
+
     if not hum or hum.Health <= 0 then
         return true
     end
 
     local ragdollValue = char:FindFirstChild("Ragdolled", true)
+
     if ragdollValue and ragdollValue:IsA("BoolValue") then
         return ragdollValue.Value
     end
 
     return hum.PlatformStand
 end
+
+--==================================================
+-- CLOSEST PLAYER
+--==================================================
 
 local function GetClosestPlayer(skipRagdolled)
     local myChar = LocalPlayer.Character
@@ -715,6 +732,10 @@ local function GetClosestPlayer(skipRagdolled)
     return closestPlayer
 end
 
+--==================================================
+-- AUTO WIN LOOP
+--==================================================
+
 task.spawn(function()
     while true do
         task.wait(AUTO_WIN_INTERVAL)
@@ -736,25 +757,58 @@ task.spawn(function()
                 return
             end
 
+            --==================================================
+            -- ONE AT A TIME
+            --==================================================
+
             if autoWinMode == "One at a time" then
-                -- Keep the same living target, even while ragdolled.
+
+                -- Find a target if the current one is invalid.
                 if not currentTarget or not GetRoot(currentTarget) then
                     currentTarget = GetClosestPlayer(false)
+                    unragdollTime = nil
                 end
 
                 local targetRoot = GetRoot(currentTarget)
 
                 if targetRoot then
-                    myRoot.CFrame = targetRoot.CFrame * CFrame.new(3, 0, 0)
+
+                    -- Never teleport while target is ragdolled.
+                    if IsRagdolled(currentTarget) then
+                        unragdollTime = nil
+                        return
+                    end
+
+                    -- Start recovery timer.
+                    if not unragdollTime then
+                        unragdollTime = os.clock()
+                    end
+
+                    -- Wait 5 seconds after unragdolling.
+                    if os.clock() - unragdollTime >= UNRAGDOLL_TP_DELAY then
+
+                        -- Check again before teleporting.
+                        if not IsRagdolled(currentTarget) then
+                            myRoot.CFrame =
+                                targetRoot.CFrame * CFrame.new(3, 0, 0)
+
+                            unragdollTime = nil
+                        end
+                    end
                 end
+
+            --==================================================
+            -- SLAP ALL
+            --==================================================
+
             else
-                -- Slap All: skip ragdolled players.
                 currentTarget = GetClosestPlayer(true)
 
                 local targetRoot = GetRoot(currentTarget)
 
                 if targetRoot and not IsRagdolled(currentTarget) then
-                    myRoot.CFrame = targetRoot.CFrame * CFrame.new(3, 0, 0)
+                    myRoot.CFrame =
+                        targetRoot.CFrame * CFrame.new(3, 0, 0)
 
                     hitCount += 1
 
@@ -772,6 +826,8 @@ task.spawn(function()
         end
     end
 end)
+
+
 
 local Players = game:GetService("Players")
 
@@ -1495,7 +1551,7 @@ CreateSavedToggle(CombatTab, {
 })
 
 CreateSavedToggle(ItemsTab, {
-	Name="Auto Use Permanent Items",
+	Name="Use Permanent Items",
 	CurrentValue=false,
 	Callback=function(v)
 		AutoUseEnabled=v
