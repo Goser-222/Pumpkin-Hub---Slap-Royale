@@ -613,7 +613,7 @@ local pauseUntil = 0
 local unragdollTime = nil
 
 CreateSavedToggle(CombatTab, {
-    Name = "Auto Win (UPDATED!)",
+    Name = "Auto Win",
     CurrentValue = _G.AutoWin,
     Callback = function(v)
         _G.AutoWin = v
