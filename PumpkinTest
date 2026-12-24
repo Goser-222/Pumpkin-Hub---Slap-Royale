@@ -3710,6 +3710,7 @@ task.spawn(function()
     end
 end)
 
+
 --==================================================
 -- GET ITEMS
 --==================================================
@@ -3741,8 +3742,6 @@ local ContinueAfterBusRunning = false
 local CollectionRunning = false
 local CollectionCooldown = false
 
--- Fast: first collection = 5, then 8
--- Slow: first collection = 2, then 4
 local CollectionCycle = 0
 
 --==================================================
@@ -3852,16 +3851,13 @@ local function FindAllowedTool(maxDistance)
 	local closestDistance = maxDistance or math.huge
 
 	for _, tool in ipairs(Items:GetChildren()) do
-
 		if tool:IsA("Tool")
 			and AllowedTools[tool.Name] then
 
 			local handle = tool:FindFirstChild("Handle")
 
 			if handle then
-
-				local distance =
-					(handle.Position - hrp.Position).Magnitude
+				local distance = (handle.Position - hrp.Position).Magnitude
 
 				if distance < closestDistance then
 					closestDistance = distance
@@ -3925,8 +3921,7 @@ local function TPToToolWithoutPickup(tool)
 
 	local currentChar = lp.Character
 
-	local hrp =
-		currentChar
+	local hrp = currentChar
 		and currentChar:FindFirstChild("HumanoidRootPart")
 
 	local handle = tool:FindFirstChild("Handle")
@@ -3947,7 +3942,6 @@ local function TPToToolWithoutPickup(tool)
 	local chosenSide = nil
 
 	for _, dir in ipairs(sideDirs) do
-
 		local ray = workspace:Raycast(
 			toolPos,
 			dir,
@@ -3961,14 +3955,11 @@ local function TPToToolWithoutPickup(tool)
 	end
 
 	if chosenSide then
-
 		hrp.CFrame = CFrame.new(
 			toolPos + chosenSide,
 			toolPos
 		)
-
 	else
-
 		local rightVector
 
 		if Camera then
@@ -3977,8 +3968,7 @@ local function TPToToolWithoutPickup(tool)
 			rightVector = Vector3.new(1, 0, 0)
 		end
 
-		local sidePos =
-			toolPos + rightVector * 4
+		local sidePos = toolPos + rightVector * 4
 
 		hrp.CFrame = CFrame.new(
 			sidePos,
@@ -4016,11 +4006,7 @@ local function TPWaitLookPickup(tool)
 	end
 
 	local currentChar = lp.Character
-
-	local hrp =
-		currentChar
-		and currentChar:FindFirstChild("HumanoidRootPart")
-
+	local hrp = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
 	local handle = tool:FindFirstChild("Handle")
 
 	if not hrp or not handle then
@@ -4041,7 +4027,6 @@ local function TPWaitLookPickup(tool)
 	local chosenSide = nil
 
 	for _, dir in ipairs(sideDirs) do
-
 		local ray = workspace:Raycast(
 			toolPos,
 			dir,
@@ -4055,14 +4040,11 @@ local function TPWaitLookPickup(tool)
 	end
 
 	if chosenSide then
-
 		hrp.CFrame = CFrame.new(
 			toolPos + chosenSide,
 			toolPos
 		)
-
 	else
-
 		local rightVector
 
 		if Camera then
@@ -4071,8 +4053,7 @@ local function TPWaitLookPickup(tool)
 			rightVector = Vector3.new(1, 0, 0)
 		end
 
-		local sidePos =
-			toolPos + rightVector * 4
+		local sidePos = toolPos + rightVector * 4
 
 		hrp.CFrame = CFrame.new(
 			sidePos,
@@ -4080,7 +4061,13 @@ local function TPWaitLookPickup(tool)
 		)
 	end
 
-	task.wait(GetItemsMode == "Fast" and 0.3 or 0.5)
+	-- Fast: 0.3s before pickup, 0.4s total.
+	-- Slow: 0.4s before pickup, 0.5s total.
+
+	local pickupAt = GetItemsMode == "Fast" and 0.3 or 0.4
+	local totalStay = GetItemsMode == "Fast" and 0.4 or 0.5
+
+	task.wait(pickupAt)
 
 	if not GetItemsEnabled then
 		return false
@@ -4100,12 +4087,14 @@ local function TPWaitLookPickup(tool)
 
 	hrp.CFrame = CFrame.new(
 		hrp.Position,
-		toolPos
+		handle.Position
 	)
 
+	-- PICKUP 0.1 SECONDS BEFORE LEAVING
 	local success = Pickup(handle)
 
-	task.wait(GetItemsMode == "Fast" and 0.2 or 0.4)
+	-- Finish the original stay duration
+	task.wait(math.max(0, totalStay - pickupAt))
 
 	return success
 end
@@ -4125,13 +4114,10 @@ local function GetOrderedItems()
 	local frogList = {}
 
 	for _, obj in ipairs(Items:GetChildren()) do
-
 		if obj:IsA("Tool") then
-
 			local handle = obj:FindFirstChild("Handle")
 
 			if handle then
-
 				if obj.Name == "Bomb"
 					and not BombPickedThisRound
 					and not BombTeleportedThisRound
@@ -4140,39 +4126,19 @@ local function GetOrderedItems()
 					bomb = obj
 
 				elseif obj.Name == "Potion of Strength" then
-
-					table.insert(
-						strengthList,
-						obj
-					)
+					table.insert(strengthList, obj)
 
 				elseif obj.Name == "Bull's essence" then
-
-					table.insert(
-						bullList,
-						obj
-					)
+					table.insert(bullList, obj)
 
 				elseif obj.Name == "Boba" then
-
-					table.insert(
-						bobaList,
-						obj
-					)
+					table.insert(bobaList, obj)
 
 				elseif obj.Name == "Speed Potion" then
-
-					table.insert(
-						speedList,
-						obj
-					)
+					table.insert(speedList, obj)
 
 				elseif obj.Name == "Frog Potion" then
-
-					table.insert(
-						frogList,
-						obj
-					)
+					table.insert(frogList, obj)
 				end
 			end
 		end
@@ -4213,11 +4179,9 @@ local function CollectItems(amount)
 	CollectionRunning = true
 
 	local picked = 0
-
 	local order = GetOrderedItems()
 
 	for _, group in ipairs(order) do
-
 		for _, tool in ipairs(group) do
 
 			if picked >= amount then
@@ -4238,22 +4202,18 @@ local function CollectItems(amount)
 
 			if tool and tool.Parent then
 
-				-- Bomb may only be teleported to once.
 				if tool.Name == "Bomb"
 					and BombTeleportedThisRound then
 
 					continue
 				end
 
-				local success =
-					TPWaitLookPickup(tool)
+				local success = TPWaitLookPickup(tool)
 
 				if success then
-
 					picked += 1
 
 					if tool.Name == "Bomb" then
-
 						BombPickedThisRound = true
 						BombTeleportedThisRound = true
 					end
@@ -4283,19 +4243,12 @@ CreateSavedToggle(ItemsTab, {
 
 		ContinueAfterBusEnabled = v
 
-if v then
-    ILEnabled = false
-    InstantLandingToggle:Set(false)
-end
+		if v then
+			ILEnabled = false
+			InstantLandingToggle:Set(false)
+		end
 
 		if not v then
-
-			-- Disabled:
-			-- stay in the bus
-			-- do not jump
-			-- do not teleport after bus
-			-- do not collect after bus
-
 			GetItemsEnabled = false
 
 			ContinueAfterBusRunning = false
@@ -4323,7 +4276,6 @@ local function StartBusCollection()
 
 	ContinueAfterBusRunning = true
 
-	-- Stop normal item collection while inside bus.
 	GetItemsEnabled = false
 	CollectionRunning = false
 	CollectionCooldown = false
@@ -4331,12 +4283,9 @@ local function StartBusCollection()
 
 	task.wait(0.5)
 
-	-- Check toggle before jumping.
 	if not ContinueAfterBusEnabled then
-
 		GetItemsEnabled = false
 		ContinueAfterBusRunning = false
-
 		return
 	end
 
@@ -4346,20 +4295,16 @@ local function StartBusCollection()
 
 	if ContinueAfterBusEnabled then
 
-		-- Jump out first
 		pcall(function()
 			BusJumping:FireServer()
 		end)
 
-		-- Wait 0.1 seconds after jumping
 		task.wait(0.1)
 
 		if not ContinueAfterBusEnabled then
 			return
 		end
 
-		-- Look for a tool after the jump.
-		-- Retry briefly in case the items have not loaded yet.
 		local tool = nil
 
 		for i = 1, 20 do
@@ -4377,7 +4322,6 @@ local function StartBusCollection()
 			task.wait(0.05)
 		end
 
-		-- Teleport after the tool is found
 		if ContinueAfterBusEnabled and tool and tool.Parent then
 			TPToToolWithoutPickup(tool)
 		end
@@ -4390,10 +4334,8 @@ local function StartBusCollection()
 	task.wait(0.2)
 
 	if not ContinueAfterBusEnabled then
-
 		GetItemsEnabled = false
 		ContinueAfterBusRunning = false
-
 		return
 	end
 
@@ -4407,10 +4349,8 @@ local function StartBusCollection()
 	while tick() - startTime < 10 do
 
 		if not ContinueAfterBusEnabled then
-
 			GetItemsEnabled = false
 			ContinueAfterBusRunning = false
-
 			return
 		end
 
@@ -4418,7 +4358,6 @@ local function StartBusCollection()
 		local torso = GetTorso(currentChar)
 
 		if torso and torso.Transparency < 1 then
-
 			exitedBus = true
 			break
 		end
@@ -4427,10 +4366,8 @@ local function StartBusCollection()
 	end
 
 	if not exitedBus then
-
 		GetItemsEnabled = false
 		ContinueAfterBusRunning = false
-
 		return
 	end
 
@@ -4441,10 +4378,8 @@ local function StartBusCollection()
 	task.wait(10)
 
 	if not ContinueAfterBusEnabled then
-
 		GetItemsEnabled = false
 		ContinueAfterBusRunning = false
-
 		return
 	end
 
@@ -4480,7 +4415,6 @@ local function StartBusCollection()
 		local bomb = nil
 
 		for _, tool in ipairs(Items:GetChildren()) do
-
 			if tool:IsA("Tool")
 				and tool.Name == "Bomb"
 				and tool.Parent then
@@ -4491,9 +4425,7 @@ local function StartBusCollection()
 		end
 
 		if bomb then
-
 			TPToToolWithoutPickup(bomb)
-
 			BombTeleportedThisRound = true
 		end
 	end
@@ -4502,8 +4434,7 @@ local function StartBusCollection()
 	-- COLLECT ITEMS
 	--==================================================
 
-	if ContinueAfterBusEnabled
-		and GetItemsEnabled then
+	if ContinueAfterBusEnabled and GetItemsEnabled then
 
 		local amount
 
@@ -4513,14 +4444,12 @@ local function StartBusCollection()
 			amount = CollectionCycle == 0 and 3 or 6
 		end
 
-		local picked =
-			CollectItems(amount)
+		local picked = CollectItems(amount)
 
 		if picked > 0 then
 
 			CollectionCycle += 1
 
-			-- Mode-specific cooldown after the collection finishes.
 			CollectionCooldown = true
 
 			task.wait(GetItemsMode == "Fast" and 3 or 3)
@@ -4544,42 +4473,26 @@ local function SetupBusMonitor(c)
 		return
 	end
 
-	local previousTransparency =
-		leg.Transparency
+	local previousTransparency = leg.Transparency
 
-	leg:GetPropertyChangedSignal(
-		"Transparency"
-	):Connect(function()
+	leg:GetPropertyChangedSignal("Transparency"):Connect(function()
 
-		local currentTransparency =
-			leg.Transparency
+		local currentTransparency = leg.Transparency
 
 		local becameInvisible =
 			previousTransparency < 1
 			and currentTransparency >= 1
 
-		previousTransparency =
-			currentTransparency
+		previousTransparency = currentTransparency
 
 		if not becameInvisible then
 			return
 		end
 
-		--==================================================
-		-- CONTINUE OFF
-		--==================================================
-
 		if not ContinueAfterBusEnabled then
-
-			-- Stay in bus.
 			GetItemsEnabled = false
-
 			return
 		end
-
-		--==================================================
-		-- CONTINUE ON
-		--==================================================
 
 		if ContinueAfterBusRunning then
 			return
@@ -4588,7 +4501,6 @@ local function SetupBusMonitor(c)
 		task.spawn(function()
 			StartBusCollection()
 		end)
-
 	end)
 end
 
@@ -4618,7 +4530,9 @@ lp.CharacterAdded:Connect(function(c)
 	SetupBusMonitor(c)
 end)
 
-
+--==================================================
+-- MAIN COLLECTION LOOP
+--==================================================
 
 task.spawn(function()
 
@@ -4640,14 +4554,12 @@ task.spawn(function()
 				amount = CollectionCycle == 0 and 2 or 4
 			end
 
-			local picked =
-				CollectItems(amount)
+			local picked = CollectItems(amount)
 
 			if picked > 0 then
 
 				CollectionCycle += 1
 
-				-- Mode-specific cooldown after every collection.
 				CollectionCooldown = true
 
 				task.wait(GetItemsMode == "Fast" and 5 or 8)
@@ -4668,11 +4580,9 @@ task.spawn(function()
 
 	while true do
 
-		local timeLeftObj =
-			GetCountdownObject()
+		local timeLeftObj = GetCountdownObject()
 
-		if timeLeftObj
-			and timeLeftObj.Text == "1" then
+		if timeLeftObj and timeLeftObj.Text == "1" then
 
 			task.wait(1.2)
 
@@ -4695,8 +4605,7 @@ task.spawn(function()
 
 	while true do
 
-		local value =
-			GetCountdown()
+		local value = GetCountdown()
 
 		if value and value > 3 then
 
@@ -4716,13 +4625,13 @@ task.spawn(function()
 			wasHigh = true
 
 		else
-
 			wasHigh = false
 		end
 
 		task.wait(0.5)
 	end
 end)
+
 
 
 local lastSlap = 0
