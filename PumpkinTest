@@ -332,7 +332,7 @@ end)
 local Rayfield=loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 
 local Window=Rayfield:CreateWindow({
-	Name="Pumpkin Hub V0.3",
+	Name="Pumpkin Hub TESTING",
 	LoadingTitle="Pumpkin Hub",
 	LoadingSubtitle="Slap Royale",
 	ConfigurationSaving={Enabled=false}
@@ -3711,6 +3711,7 @@ task.spawn(function()
 end)
 
 
+
 --==================================================
 -- GET ITEMS
 --==================================================
@@ -3851,9 +3852,7 @@ local function FindAllowedTool(maxDistance)
 	local closestDistance = maxDistance or math.huge
 
 	for _, tool in ipairs(Items:GetChildren()) do
-		if tool:IsA("Tool")
-			and AllowedTools[tool.Name] then
-
+		if tool:IsA("Tool") and AllowedTools[tool.Name] then
 			local handle = tool:FindFirstChild("Handle")
 
 			if handle then
@@ -3920,10 +3919,7 @@ local function TPToToolWithoutPickup(tool)
 	end
 
 	local currentChar = lp.Character
-
-	local hrp = currentChar
-		and currentChar:FindFirstChild("HumanoidRootPart")
-
+	local hrp = currentChar and currentChar:FindFirstChild("HumanoidRootPart")
 	local handle = tool:FindFirstChild("Handle")
 
 	if not hrp or not handle then
@@ -3942,11 +3938,7 @@ local function TPToToolWithoutPickup(tool)
 	local chosenSide = nil
 
 	for _, dir in ipairs(sideDirs) do
-		local ray = workspace:Raycast(
-			toolPos,
-			dir,
-			RayParams
-		)
+		local ray = workspace:Raycast(toolPos, dir, RayParams)
 
 		if not ray then
 			chosenSide = dir
@@ -3955,10 +3947,7 @@ local function TPToToolWithoutPickup(tool)
 	end
 
 	if chosenSide then
-		hrp.CFrame = CFrame.new(
-			toolPos + chosenSide,
-			toolPos
-		)
+		hrp.CFrame = CFrame.new(toolPos + chosenSide, toolPos)
 	else
 		local rightVector
 
@@ -3969,11 +3958,7 @@ local function TPToToolWithoutPickup(tool)
 		end
 
 		local sidePos = toolPos + rightVector * 4
-
-		hrp.CFrame = CFrame.new(
-			sidePos,
-			toolPos
-		)
+		hrp.CFrame = CFrame.new(sidePos, toolPos)
 	end
 
 	return true
@@ -4027,11 +4012,7 @@ local function TPWaitLookPickup(tool)
 	local chosenSide = nil
 
 	for _, dir in ipairs(sideDirs) do
-		local ray = workspace:Raycast(
-			toolPos,
-			dir,
-			RayParams
-		)
+		local ray = workspace:Raycast(toolPos, dir, RayParams)
 
 		if not ray then
 			chosenSide = dir
@@ -4040,10 +4021,7 @@ local function TPWaitLookPickup(tool)
 	end
 
 	if chosenSide then
-		hrp.CFrame = CFrame.new(
-			toolPos + chosenSide,
-			toolPos
-		)
+		hrp.CFrame = CFrame.new(toolPos + chosenSide, toolPos)
 	else
 		local rightVector
 
@@ -4054,20 +4032,13 @@ local function TPWaitLookPickup(tool)
 		end
 
 		local sidePos = toolPos + rightVector * 4
-
-		hrp.CFrame = CFrame.new(
-			sidePos,
-			toolPos
-		)
+		hrp.CFrame = CFrame.new(sidePos, toolPos)
 	end
 
-	-- Fast: 0.3s before pickup, 0.4s total.
-	-- Slow: 0.4s before pickup, 0.5s total.
+	-- FAST: 0.4 seconds before pickup.
+	-- SLOW: 0.6 seconds before pickup.
 
-	local pickupAt = GetItemsMode == "Fast" and 0.3 or 0.4
-	local totalStay = GetItemsMode == "Fast" and 0.4 or 0.5
-
-	task.wait(pickupAt)
+	task.wait(GetItemsMode == "Fast" and 0.4 or 0.6)
 
 	if not GetItemsEnabled then
 		return false
@@ -4087,14 +4058,13 @@ local function TPWaitLookPickup(tool)
 
 	hrp.CFrame = CFrame.new(
 		hrp.Position,
-		handle.Position
+		toolPos
 	)
 
-	-- PICKUP 0.1 SECONDS BEFORE LEAVING
+	-- PICKUP 0.2 SECONDS BEFORE LEAVING
 	local success = Pickup(handle)
 
-	-- Finish the original stay duration
-	task.wait(math.max(0, totalStay - pickupAt))
+	task.wait(0.2)
 
 	return success
 end
@@ -4439,9 +4409,9 @@ local function StartBusCollection()
 		local amount
 
 		if GetItemsMode == "Fast" then
-			amount = CollectionCycle == 0 and 5 or 8
+			amount = CollectionCycle == 0 and 4 or 8
 		else
-			amount = CollectionCycle == 0 and 3 or 6
+			amount = CollectionCycle == 0 and 3 or 8
 		end
 
 		local picked = CollectItems(amount)
@@ -4452,7 +4422,7 @@ local function StartBusCollection()
 
 			CollectionCooldown = true
 
-			task.wait(GetItemsMode == "Fast" and 3 or 3)
+			task.wait(GetItemsMode == "Fast" and 5 or 6)
 
 			CollectionCooldown = false
 		end
@@ -4549,9 +4519,9 @@ task.spawn(function()
 			local amount
 
 			if GetItemsMode == "Fast" then
-				amount = CollectionCycle == 0 and 5 or 8
+				amount = CollectionCycle == 0 and 4 or 8
 			else
-				amount = CollectionCycle == 0 and 2 or 4
+				amount = CollectionCycle == 0 and 3 or 8
 			end
 
 			local picked = CollectItems(amount)
@@ -4562,7 +4532,7 @@ task.spawn(function()
 
 				CollectionCooldown = true
 
-				task.wait(GetItemsMode == "Fast" and 5 or 8)
+				task.wait(GetItemsMode == "Fast" and 8 or 10)
 
 				CollectionCooldown = false
 			end
@@ -4631,6 +4601,7 @@ task.spawn(function()
 		task.wait(0.5)
 	end
 end)
+
 
 
 
